@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '**.zip'
+      - '*.zip'
       - '.github/workflows/main.yml'
 
 jobs:
@@ -29,20 +29,27 @@ jobs:
 
       - name: Extract project ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          test -n "$ZIP_FILE"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP file not found"
+            exit 1
+          fi
           mkdir project
           unzip -q "$ZIP_FILE" -d project
 
       - name: Build APK
         run: |
-          BUILD_FILE=$(find project -name settings.gradle -type f | head -n 1)
-          test -n "$BUILD_FILE"
-          PROJECT_DIR=$(dirname "$BUILD_FILE")
-          gradle -p "$PROJECT_DIR" assembleDebug
+          SETTINGS=$(find project -name settings.gradle -type f | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle not found"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LED-ART-Firebase-APK
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
